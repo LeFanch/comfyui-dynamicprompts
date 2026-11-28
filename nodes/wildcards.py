@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 FOLDER_NAME = "wildcards"
 EXTENSION_WILDCARDS = Path(__file__).resolve().parent.parent / "wildcards"
 
-_cached_manager: tuple[str, WildcardManager] | None = None
+_cached_manager: tuple[str | None, WildcardManager] | None = None
 
 
 def register_wildcard_folders() -> None:
@@ -50,22 +50,39 @@ def may_use_wildcards(text: str) -> bool:
     return "__" in text
 
 
-def change_key(*parts: str | int, scan_wildcards: bool = True) -> str:
-    """An IS_CHANGED value derived from node inputs and the wildcard signature."""
-    signature = wildcard_signature(wildcard_roots()) if scan_wildcards else ""
+def change_key(
+    *parts: str | int,
+    scan_wildcards: bool = True,
+    refresh: bool = False,
+) -> str:
+    """An IS_CHANGED value derived from node inputs and, with `refresh`, the wildcard signature.
+
+    By default wildcard files are not scanned, so edits to them don't change the key.
+    """
+    signature = wildcard_signature(wildcard_roots()) if scan_wildcards and refresh else ""
     return hashlib.sha256(repr((*parts, signature)).encode()).hexdigest()
 
 
-def get_wildcard_manager(scan_wildcards: bool = True) -> WildcardManager:
-    """A manager over all wildcard roots, rebuilt when any wildcard file changes.
+def get_wildcard_manager(
+    scan_wildcards: bool = True,
+    refresh: bool = False,
+) -> WildcardManager:
+    """A manager over all wildcard roots.
+
+    By default the manager is built once and kept: wildcard folders are not scanned again, so edits
+    to wildcard files are not seen. With `refresh`, the folders are scanned and the manager is rebuilt
+    if any wildcard file was added, removed or modified.
 
     Without `scan_wildcards`, return a manager with no roots, for templates that can't reach files.
     """
     global _cached_manager
     if not scan_wildcards:
         return WildcardManager()
+    if _cached_manager is not None and not refresh:
+        return _cached_manager[1]
     roots = wildcard_roots()
-    signature = wildcard_signature(roots)
+    # A static build skips the scan, so its signature is unknown: a later refresh rebuilds once.
+    signature = wildcard_signature(roots) if refresh else None
     if _cached_manager is None or _cached_manager[0] != signature:
         logger.debug("Loading wildcards from %s", roots)
         _cached_manager = (signature, WildcardManager(root_map={"": list(roots)}))

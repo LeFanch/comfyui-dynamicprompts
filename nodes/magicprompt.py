@@ -14,7 +14,13 @@ _SEED_MODULUS = 2**32
 
 
 class DPMagicPrompt(DPSeededNode):
-    def get_prompt(self, text: str, seed: int, autorefresh: Autorefresh) -> tuple[str]:
+    def get_prompt(
+        self,
+        text: str,
+        seed: int,
+        autorefresh: Autorefresh,
+        refresh_wildcards: bool = False,
+    ) -> tuple[str]:
         run_seed = None if autorefresh == "Yes" else seed % _SEED_MODULUS
         # Imported here so that loading the package never imports transformers.
         # The library keeps the loaded pipeline on the class, so the model loads once.
@@ -23,7 +29,7 @@ class DPMagicPrompt(DPSeededNode):
 
         generator = MagicPromptGenerator(
             prompt_generator=RandomPromptGenerator(
-                get_wildcard_manager(may_use_wildcards(text)),
+                get_wildcard_manager(may_use_wildcards(text), refresh_wildcards),
                 seed=run_seed,
             ),
             seed=run_seed,

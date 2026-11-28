@@ -6,7 +6,7 @@ from typing import Any
 from dynamicprompts.generators import CombinatorialPromptGenerator
 from dynamicprompts.samplers.count import UnboundedCount
 
-from .sampler import METADATA_INPUTS, SaveToMetadata, save_prompt
+from .sampler import METADATA_INPUTS, RefreshWildcards, SaveToMetadata, save_prompt
 from .wildcards import change_key, get_wildcard_manager, may_use_wildcards
 
 logger = logging.getLogger(__name__)
@@ -49,11 +49,17 @@ class DPCombinatorialGenerator:
         save_to_metadata: SaveToMetadata = "No",
         extra_pnginfo: dict[str, Any] | None = None,
         unique_id: str | None = None,
+        refresh_wildcards: RefreshWildcards = "No",
     ) -> float | str:
         # A cached node doesn't run, so it couldn't write this run's metadata.
         if save_to_metadata == "Yes":
             return float("nan")
-        return change_key(text, index, scan_wildcards=may_use_wildcards(text))
+        return change_key(
+            text,
+            index,
+            scan_wildcards=may_use_wildcards(text),
+            refresh=refresh_wildcards == "Yes",
+        )
 
     def run(
         self,
@@ -62,17 +68,23 @@ class DPCombinatorialGenerator:
         save_to_metadata: SaveToMetadata = "No",
         extra_pnginfo: dict[str, Any] | None = None,
         unique_id: str | None = None,
+        refresh_wildcards: RefreshWildcards = "No",
     ) -> tuple[str, int]:
-        result = self.get_prompt(text, index)
+        result = self.get_prompt(text, index, refresh_wildcards == "Yes")
         if save_to_metadata == "Yes":
             save_prompt(extra_pnginfo, unique_id, result[0])
         return result
 
-    def get_prompt(self, text: str, index: int) -> tuple[str, int]:
+    def get_prompt(
+        self,
+        text: str,
+        index: int,
+        refresh_wildcards: bool = False,
+    ) -> tuple[str, int]:
         # Seeding with the index fixes random choices inside the template ({~a|b}): an index always gives
         # the same prompt, and index + count gives the same combination with fresh random choices.
         generator = CombinatorialPromptGenerator(
-            get_wildcard_manager(may_use_wildcards(text)),
+            get_wildcard_manager(may_use_wildcards(text), refresh_wildcards),
             seed=index,
         )
         result = generator.count(text)

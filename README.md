@@ -59,7 +59,7 @@ ComfyUI's image metadata stores the template (`a {red|blue} ball`), not the prom
 
 ## Wildcards
 
-Put wildcard files in `ComfyUI/wildcards` or in the extension's own `wildcards` folder. More folders can be added under a `wildcards` key in ComfyUI's `extra_model_paths.yaml`. Files can be `.txt`, `.json` or `.yaml` (see [file formats](https://github.com/adieyal/dynamicprompts/blob/main/docs/SYNTAX.md#file-formats)), and a file at `wildcards/animals/cats.txt` is used as `__animals/cats__`. Edits are picked up on the next run without restarting ComfyUI.
+Put wildcard files in `ComfyUI/wildcards` or in the extension's own `wildcards` folder. More folders can be added under a `wildcards` key in ComfyUI's `extra_model_paths.yaml`. Files can be `.txt`, `.json` or `.yaml` (see [file formats](https://github.com/adieyal/dynamicprompts/blob/main/docs/SYNTAX.md#file-formats)), and a file at `wildcards/animals/cats.txt` is used as `__animals/cats__`. Wildcard files are loaded once and kept in memory, and the folders are not scanned again, so ComfyUI starts each run quickly even with thousands of files. To pick up edits, additions or removals without restarting ComfyUI, set `refresh_wildcards` to Yes on a node: it scans the wildcard folders and reloads them if anything changed. Set it back to No afterwards to skip the scan.
 
 Ready-made collections to start with:
 

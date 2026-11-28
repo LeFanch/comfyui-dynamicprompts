@@ -123,17 +123,17 @@ def test_is_changed(wildcards: Path) -> None:
 def test_wildcard_template_key_follows_wildcard_files(
     wildcards: Path, text: str
 ) -> None:
-    key = DPRandomGenerator.IS_CHANGED(text, 1, "No")
-    combinatorial_key = DPCombinatorialGenerator.IS_CHANGED(text, 1)
+    key = DPRandomGenerator.IS_CHANGED(text, 1, "No", refresh_wildcards="Yes")
+    combinatorial_key = DPCombinatorialGenerator.IS_CHANGED(text, 1, refresh_wildcards="Yes")
     write(wildcards / "colors.txt", "red\n")
-    after_add = DPRandomGenerator.IS_CHANGED(text, 1, "No")
+    after_add = DPRandomGenerator.IS_CHANGED(text, 1, "No", refresh_wildcards="Yes")
     assert after_add != key
-    assert DPCombinatorialGenerator.IS_CHANGED(text, 1) != combinatorial_key
+    assert DPCombinatorialGenerator.IS_CHANGED(text, 1, refresh_wildcards="Yes") != combinatorial_key
     write(wildcards / "colors.txt", "red\nblue\n")
-    after_edit = DPRandomGenerator.IS_CHANGED(text, 1, "No")
+    after_edit = DPRandomGenerator.IS_CHANGED(text, 1, "No", refresh_wildcards="Yes")
     assert after_edit != after_add
     (wildcards / "colors.txt").unlink()
-    assert DPRandomGenerator.IS_CHANGED(text, 1, "No") != after_edit
+    assert DPRandomGenerator.IS_CHANGED(text, 1, "No", refresh_wildcards="Yes") != after_edit
 
 
 def count_signature_scans(monkeypatch: pytest.MonkeyPatch) -> list[list[Path]]:
@@ -208,41 +208,41 @@ def test_wildcard_templates_still_scan_and_pick_up_edits(
 ) -> None:
     calls = count_signature_scans(monkeypatch)
     write(wildcards / "animal.txt", "cat\n")
-    assert DPCombinatorialGenerator().get_prompt("a {__animal__|dog}", 0) == (
+    assert DPCombinatorialGenerator().get_prompt("a {__animal__|dog}", 0, True) == (
         "a cat",
         2,
     )
     write(wildcards / "animal.txt", "giraffe\n")
-    assert DPCombinatorialGenerator().get_prompt("a {__animal__|dog}", 0) == (
+    assert DPCombinatorialGenerator().get_prompt("a {__animal__|dog}", 0, True) == (
         "a giraffe",
         2,
     )
     (wildcards / "animal.txt").unlink()
-    assert DPRandomGenerator().get_prompt("__animal__", 1, "No") == ("__animal__",)
+    assert DPRandomGenerator().get_prompt("__animal__", 1, "No", True) == ("__animal__",)
     assert calls
 
 
 def test_jinja_key_follows_wildcard_and_included_files(wildcards: Path) -> None:
     wildcard_template = '{{ wildcard("colors") | join(",") }}'
     include_template = "{% include 'part.jinja' %}"
-    wildcard_key = DPJinja.IS_CHANGED(wildcard_template, "No")
+    wildcard_key = DPJinja.IS_CHANGED(wildcard_template, "No", refresh_wildcards="Yes")
     write(wildcards / "colors.txt", "red\n")
-    assert DPJinja.IS_CHANGED(wildcard_template, "No") != wildcard_key
+    assert DPJinja.IS_CHANGED(wildcard_template, "No", refresh_wildcards="Yes") != wildcard_key
 
     write(wildcards / "part.jinja", "first")
-    include_key = DPJinja.IS_CHANGED(include_template, "No")
-    assert DPJinja().get_prompt(include_template, "No") == ("first",)
+    include_key = DPJinja.IS_CHANGED(include_template, "No", refresh_wildcards="Yes")
+    assert DPJinja().get_prompt(include_template, "No", refresh_wildcards="Yes") == ("first",)
     write(wildcards / "part.jinja", "second edit")
-    assert DPJinja.IS_CHANGED(include_template, "No") != include_key
-    assert DPJinja().get_prompt(include_template, "No") == ("second edit",)
+    assert DPJinja.IS_CHANGED(include_template, "No", refresh_wildcards="Yes") != include_key
+    assert DPJinja().get_prompt(include_template, "No", refresh_wildcards="Yes") == ("second edit",)
 
 
 def test_jinja_is_changed(wildcards: Path) -> None:
-    key = DPJinja.IS_CHANGED("{{ 1 }}", "No")
-    assert DPJinja.IS_CHANGED("{{ 1 }}", "No") == key
-    assert DPJinja.IS_CHANGED("{{ 2 }}", "No") != key
+    key = DPJinja.IS_CHANGED("{{ 1 }}", "No", refresh_wildcards="Yes")
+    assert DPJinja.IS_CHANGED("{{ 1 }}", "No", refresh_wildcards="Yes") == key
+    assert DPJinja.IS_CHANGED("{{ 2 }}", "No", refresh_wildcards="Yes") != key
     write(wildcards / "sub" / "x.txt", "x\n")
-    assert DPJinja.IS_CHANGED("{{ 1 }}", "No") != key
+    assert DPJinja.IS_CHANGED("{{ 1 }}", "No", refresh_wildcards="Yes") != key
     assert math.isnan(DPJinja.IS_CHANGED("{{ 1 }}", "Yes"))
 
 
@@ -252,7 +252,7 @@ def test_jinja_is_changed(wildcards: Path) -> None:
 )
 def test_save_to_metadata_inputs(node: type) -> None:
     inputs = node.INPUT_TYPES()
-    assert list(inputs["optional"]) == ["save_to_metadata"]
+    assert list(inputs["optional"]) == ["save_to_metadata", "refresh_wildcards"]
     assert inputs["hidden"] == {
         "extra_pnginfo": "EXTRA_PNGINFO",
         "unique_id": "UNIQUE_ID",
@@ -471,11 +471,11 @@ def test_combinatorial_zero_count_returns_empty(
 def test_wildcard_edit_picked_up(wildcards: Path) -> None:
     node = DPRandomGenerator()
     write(wildcards / "animal.txt", "cat\n")
-    assert node.get_prompt("__animal__", 1, "No") == ("cat",)
+    assert node.get_prompt("__animal__", 1, "No", True) == ("cat",)
     write(wildcards / "animal.txt", "giraffe\n")
-    assert node.get_prompt("__animal__", 1, "No") == ("giraffe",)
+    assert node.get_prompt("__animal__", 1, "No", True) == ("giraffe",)
     write(wildcards / "plant.txt", "fern\n")
-    assert node.get_prompt("__plant__", 1, "No") == ("fern",)
+    assert node.get_prompt("__plant__", 1, "No", True) == ("fern",)
 
 
 def test_multiple_wildcard_roots(tmp_path: Path) -> None:
@@ -578,3 +578,48 @@ print(sorted(nodes.NODE_CLASS_MAPPINGS))
     )
     assert result.returncode == 0, result.stderr
     assert "DPMagicPrompt" in result.stdout
+
+
+def test_refresh_wildcards_input_defaults_to_no() -> None:
+    for node in (DPRandomGenerator, DPCombinatorialGenerator, DPMagicPrompt, DPJinja):
+        values, options = node.INPUT_TYPES()["optional"]["refresh_wildcards"]
+        assert values == ["No", "Yes"]
+        assert options["default"] == "No"
+
+
+def test_default_is_static_cache_without_scans(
+    wildcards: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write(wildcards / "animal.txt", "cat\n")
+    calls = count_signature_scans(monkeypatch)
+    node = DPRandomGenerator()
+    key = DPRandomGenerator.IS_CHANGED("__animal__", 1, "No")
+    assert node.run("__animal__", 1, "No") == ("cat",)
+
+    # Edits, additions and removals are ignored until a refresh is requested.
+    write(wildcards / "animal.txt", "giraffe\n")
+    write(wildcards / "plant.txt", "fern\n")
+    assert DPRandomGenerator.IS_CHANGED("__animal__", 1, "No") == key
+    assert node.run("__animal__", 1, "No") == ("cat",)
+    assert not calls
+
+
+def test_refresh_wildcards_reloads_changed_files(wildcards: Path) -> None:
+    node = DPRandomGenerator()
+    write(wildcards / "animal.txt", "cat\n")
+    assert node.run("__animal__", 1, "No") == ("cat",)
+
+    write(wildcards / "animal.txt", "giraffe\n")
+    assert node.run("__animal__", 1, "No") == ("cat",)
+    key_static = DPRandomGenerator.IS_CHANGED("__animal__", 1, "No")
+    key_refresh = DPRandomGenerator.IS_CHANGED(
+        "__animal__", 1, "No", refresh_wildcards="Yes"
+    )
+    assert key_refresh != key_static
+    assert node.run("__animal__", 1, "No", refresh_wildcards="Yes") == ("giraffe",)
+
+    # Back to the static cache: it keeps the manager refreshed last.
+    write(wildcards / "animal.txt", "lion\n")
+    assert node.run("__animal__", 1, "No") == ("giraffe",)
+    assert node.run("__animal__", 1, "No", refresh_wildcards="Yes") == ("lion",)

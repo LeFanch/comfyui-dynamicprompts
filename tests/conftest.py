@@ -55,3 +55,13 @@ def wildcards(tmp_path: Path) -> Path:
     root.mkdir()
     set_wildcard_roots(root)
     return root
+
+
+@pytest.fixture(autouse=True)
+def reset_wildcard_manager_cache():
+    """The manager is cached for the whole process; start every test from a clean cache."""
+    from nodes import wildcards as wildcards_module
+
+    wildcards_module._cached_manager = None
+    yield
+    wildcards_module._cached_manager = None

@@ -11,9 +11,15 @@ logger = logging.getLogger(__name__)
 
 
 class DPRandomGenerator(DPSeededNode):
-    def get_prompt(self, text: str, seed: int, autorefresh: Autorefresh) -> tuple[str]:
+    def get_prompt(
+        self,
+        text: str,
+        seed: int,
+        autorefresh: Autorefresh,
+        refresh_wildcards: bool = False,
+    ) -> tuple[str]:
         generator = RandomPromptGenerator(
-            get_wildcard_manager(may_use_wildcards(text)),
+            get_wildcard_manager(may_use_wildcards(text), refresh_wildcards),
             seed=None if autorefresh == "Yes" else seed,
         )
         prompts = generator.generate(text, 1)

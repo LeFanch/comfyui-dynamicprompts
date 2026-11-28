@@ -5,7 +5,13 @@ from typing import Any
 
 from dynamicprompts.generators import JinjaGenerator
 
-from .sampler import METADATA_INPUTS, Autorefresh, SaveToMetadata, save_prompt
+from .sampler import (
+    METADATA_INPUTS,
+    Autorefresh,
+    RefreshWildcards,
+    SaveToMetadata,
+    save_prompt,
+)
 from .wildcards import change_key, get_wildcard_manager
 
 logger = logging.getLogger(__name__)
@@ -34,11 +40,12 @@ class DPJinja:
         save_to_metadata: SaveToMetadata = "No",
         extra_pnginfo: dict[str, Any] | None = None,
         unique_id: str | None = None,
+        refresh_wildcards: RefreshWildcards = "No",
     ) -> float | str:
         # A cached node doesn't run, so it couldn't write this run's metadata.
         if autorefresh == "Yes" or save_to_metadata == "Yes":
             return float("nan")
-        return change_key(text)
+        return change_key(text, refresh=refresh_wildcards == "Yes")
 
     def get_prompt(
         self,
@@ -47,8 +54,11 @@ class DPJinja:
         save_to_metadata: SaveToMetadata = "No",
         extra_pnginfo: dict[str, Any] | None = None,
         unique_id: str | None = None,
+        refresh_wildcards: RefreshWildcards = "No",
     ) -> tuple[str]:
-        generator = JinjaGenerator(get_wildcard_manager())
+        generator = JinjaGenerator(
+            get_wildcard_manager(refresh=refresh_wildcards == "Yes"),
+        )
         prompt = str(generator.generate(text, 1)[0])
         logger.info("Jinja prompt: %s", prompt)
         if save_to_metadata == "Yes":
