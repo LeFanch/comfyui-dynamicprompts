@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import time
 from pathlib import Path
 
 import folder_paths
 from dynamicprompts.wildcards import WildcardManager
 
 logger = logging.getLogger(__name__)
+
+_SIG_TTL = 5.0  # seconds ; 0 to disable
+_sig_cache: tuple[tuple[str, ...], float, str] | None = None
+_EXTS = {".txt", ".json", ".yaml"}
+
 
 FOLDER_NAME = "wildcards"
 EXTENSION_WILDCARDS = Path(__file__).resolve().parent.parent / "wildcards"
@@ -31,18 +38,37 @@ def wildcard_roots() -> list[Path]:
     return [p for p in paths if p.is_dir()]
 
 
+def _walk_sig(root: str, h) -> None:
+    try:
+        with os.scandir(root) as it:
+            entries = sorted(it, key=lambda e: e.name)
+    except OSError:
+        return
+    for e in entries:
+        try:
+            if e.is_dir(follow_symlinks=True):
+                if not e.name.startswith("."):
+                    _walk_sig(e.path, h)
+            elif os.path.splitext(e.name)[1] in _EXTS:
+                st = e.stat()
+                h.update(f"{e.path}\0{st.st_mtime_ns}\0{st.st_size}\0".encode())
+        except OSError:
+            continue
+
+
 def wildcard_signature(roots: list[Path]) -> str:
-    """A digest that changes when any file under `roots` is added, removed or modified."""
-    digest = hashlib.sha256()
+    global _sig_cache
+    key = tuple(str(r) for r in roots)
+    now = time.monotonic()
+    if _sig_cache and _sig_cache[0] == key and now - _sig_cache[1] < _SIG_TTL:
+        return _sig_cache[2]
+    h = hashlib.blake2b(digest_size=16)
     for root in roots:
-        digest.update(f"{root}\0".encode())
-        for path in sorted(p for p in root.rglob("*") if p.is_file()):
-            try:
-                stat = path.stat()
-            except OSError:  # removed between listing and stat
-                continue
-            digest.update(f"{path}\0{stat.st_mtime_ns}\0{stat.st_size}\0".encode())
-    return digest.hexdigest()
+        h.update(f"{root}\0".encode())
+        _walk_sig(str(root), h)
+    sig = h.hexdigest()
+    _sig_cache = (key, now, sig)
+    return sig
 
 
 def may_use_wildcards(text: str) -> bool:
