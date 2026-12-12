@@ -1,3 +1,8 @@
+## Change of this fork :
+
+- added a button to enable or diable widlcard directories scanning for each run.
+
+
 # Dynamic Prompts for ComfyUI
 
 <img src="images/example.png"/>
