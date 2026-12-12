@@ -1,6 +1,7 @@
-## Change of this fork :
+## Changes of this fork :
 
-- added a button to enable or diable widlcard directories scanning for each run.
+- Added a button to enable or diable widlcard directories scanning for each run.
+- Optimized hash scan with a small memory cache
 
 
 # Dynamic Prompts for ComfyUI
